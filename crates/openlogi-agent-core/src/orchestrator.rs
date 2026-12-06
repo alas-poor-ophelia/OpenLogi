@@ -1608,7 +1608,11 @@ impl Orchestrator {
                     .into_iter()
                     .map(|key| {
                         let slot = ButtonId::Grid(GridSlot { page, key });
-                        let style = self.config.key_face_style(&dev.config_key, slot);
+                        let style = self.config.key_face_style_for_app(
+                            &dev.config_key,
+                            slot,
+                            self.current_app.as_deref(),
+                        );
                         let live = self
                             .config
                             .devices

@@ -673,6 +673,9 @@ impl Config {
         for overlay in device.per_app_bindings.values_mut() {
             overlay.retain(|button, _| kept(button));
         }
+        for faces in device.per_app_key_faces.values_mut() {
+            faces.retain(|button, _| kept(button));
+        }
     }
 
     /// Whether shrinking past `page` of `device_key`
@@ -695,6 +698,7 @@ impl Config {
                 .flatten()
                 .any(|(button, action)| on_page(button) && *action != Action::None)
             || device.key_faces.keys().any(on_page)
+            || device.per_app_key_faces.values().flat_map(BTreeMap::keys).any(on_page)
             || device.live_keys.keys().any(on_page)
     }
 
@@ -717,7 +721,12 @@ impl Config {
     pub fn key_picture_paths(&self) -> std::collections::BTreeSet<std::path::PathBuf> {
         self.devices
             .values()
-            .flat_map(|device| device.key_faces.values())
+            .flat_map(|device| {
+                device
+                    .key_faces
+                    .values()
+                    .chain(device.per_app_key_faces.values().flat_map(BTreeMap::values))
+            })
             .filter_map(|style| style.image.clone())
             .collect()
     }
@@ -728,6 +737,22 @@ impl Config {
         self.devices
             .get(device_key)
             .and_then(|d| d.key_faces.get(&slot))
+    }
+
+    /// How `device_key` styles the LCD key at grid `slot` while `app` is in
+    /// front: that application's `per_app_key_faces` entry (matched as
+    /// per-app bindings are), else the device-wide [`Self::key_face_style`].
+    #[must_use]
+    pub fn key_face_style_for_app(
+        &self,
+        device_key: &str,
+        slot: ButtonId,
+        app: Option<&str>,
+    ) -> Option<&KeyFaceStyle> {
+        let device = self.devices.get(device_key)?;
+        app.and_then(|app| crate::app::overlay_for(&device.per_app_key_faces, &self.apps, app))
+            .and_then(|faces| faces.get(&slot))
+            .or_else(|| device.key_faces.get(&slot))
     }
 
     /// Store `style` for the LCD key at grid `slot`; `None`, or a style that

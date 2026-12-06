@@ -504,6 +504,17 @@ The keypad's LCD keys have three more per-device settings:
   `{ emoji = "…" }`, and `icon` keeps the action's icon. A picture file
   replaced at the same path is drawn again within a second. A key styled on a
   page that `keypad_pages` later removes loses its style with its binding.
+- `per_app_key_faces`, by application and then grid key: a face drawn instead
+  of the `key_faces` entry while that application is in front. Applications
+  are keyed as in `per_app_bindings` (exact identifier, `exe:<filename>.exe`,
+  or `app:<alias>`); a slot an application does not style keeps its
+  `key_faces` entry. The app does not edit these yet; write them here.
+
+  ```toml
+  [devices."unit:01020304".per_app_key_faces."app:spotify".gridTopLeft]
+  label = "Home"
+  symbol = { lucide = "house" }
+  ```
 - `live_keys`, by grid key: a key that shows a value instead of running a
   binding.
 

@@ -143,6 +143,7 @@ impl Config {
             device
                 .per_app_bindings
                 .keys()
+                .chain(device.per_app_key_faces.keys())
                 .chain(device.action_ring.per_app.keys())
                 .find(|key| self.apps.is_undefined_reference(key))
                 .map(|key| (device_key.as_str(), key.as_str()))
