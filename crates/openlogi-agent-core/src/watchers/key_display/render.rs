@@ -30,6 +30,8 @@ use resvg::{tiny_skia, usvg};
 use thiserror::Error;
 use tracing::warn;
 
+use crate::badges::Badge;
+
 /// What one LCD key shows.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum KeyFace {
@@ -66,6 +68,8 @@ pub struct StyledFace {
     pub progress: Option<u8>,
     /// Drawn with a frame: the live key the paging keys adjust.
     pub highlight: bool,
+    /// A red dot or count in the top-right corner.
+    pub badge: Option<Badge>,
 }
 
 /// A picture on a key: its file, and which version of that file. Equal
@@ -148,6 +152,8 @@ const FONT_FAMILIES: &str =
 /// packet wins. A flat icon tile fits at the first; a detailed picture steps
 /// down until it fits.
 const JPEG_QUALITIES: [u8; 9] = [90, 80, 70, 60, 50, 40, 30, 20, 10];
+/// A badge's fill: the red of an unread count.
+const BADGE_RED: Rgb = Rgb::new(0xed, 0x42, 0x45);
 
 /// Render `face` as a `size`-square tile.
 pub fn render_tile(face: &KeyFace, size: u16) -> Result<KeyImageJpeg, RenderError> {
@@ -224,7 +230,59 @@ fn draw_styled(
     if face.highlight {
         draw_frame(pixmap, face.icon_color, side);
     }
+    if let Some(badge) = face.badge {
+        draw_badge(pixmap, badge, side);
+    }
     Ok(())
+}
+
+/// A red disc in the top-right corner, ringed in black so it stands out on a
+/// picture: small and plain for a dot, larger with the number for a count
+/// (`99+` past 99).
+fn draw_badge(pixmap: &mut tiny_skia::Pixmap, badge: Badge, side: f32) {
+    let text = match badge {
+        Badge::Dot => None,
+        Badge::Count(count) if count > 99 => Some("99+".to_owned()),
+        Badge::Count(count) => Some(count.to_string()),
+    };
+    let radius = side * if text.is_some() { 0.17 } else { 0.10 };
+    let ring = (side * 0.025).max(1.0);
+    let cx = side - radius - ring - side * 0.05;
+    let cy = radius + ring + side * 0.05;
+    for (r, colour) in [(radius + ring, Rgb::new(0, 0, 0)), (radius, BADGE_RED)] {
+        if let Some(disc) = tiny_skia::PathBuilder::from_circle(cx, cy, r) {
+            let mut paint = tiny_skia::Paint::default();
+            paint.set_color(color(colour, 255));
+            paint.anti_alias = true;
+            pixmap.fill_path(
+                &disc,
+                &paint,
+                tiny_skia::FillRule::Winding,
+                tiny_skia::Transform::identity(),
+                None,
+            );
+        }
+    }
+    let Some(text) = text else { return };
+    #[expect(clippy::cast_precision_loss, reason = "at most three characters")]
+    let font_size = radius * 2.0 * 0.8 / (text.len() as f32 * AVERAGE_GLYPH_ADVANCE).max(1.1);
+    let width = pixmap.width();
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{width}"><text x="{cx}" y="{y}" font-family="{FONT_FAMILIES}" font-size="{font_size}" font-weight="700" fill="#ffffff" text-anchor="middle">{text}</text></svg>"##,
+        y = cy + font_size * 0.36,
+    );
+    let options = usvg::Options {
+        fontdb: Arc::clone(fonts()),
+        ..usvg::Options::default()
+    };
+    match usvg::Tree::from_str(&svg, &options) {
+        Ok(tree) => resvg::render(
+            &tree,
+            tiny_skia::Transform::identity(),
+            &mut pixmap.as_mut(),
+        ),
+        Err(error) => warn!(%error, "key badge count could not be laid out — drawn as a dot"),
+    }
 }
 
 /// A bar along the bottom: a dim track and `progress` percent of it filled.

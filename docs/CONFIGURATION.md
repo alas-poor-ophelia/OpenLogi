@@ -504,6 +504,19 @@ The keypad's LCD keys have three more per-device settings:
   `{ emoji = "…" }`, and `icon` keeps the action's icon. A picture file
   replaced at the same path is drawn again within a second. A key styled on a
   page that `keypad_pages` later removes loses its style with its binding.
+
+  `badge = { taskbar = "<AppUserModelID>" }` draws a red dot or count in the
+  key's top-right corner, on top of the rest of its face, from what that
+  app's Windows taskbar button says about its badge, read every second. For
+  Discord it is `badge = { taskbar = "com.squirrel.Discord.Discord" }`: the
+  count is Discord's own (mentions and unread direct messages), and a dot
+  means unread messages without one. When the text shows nothing but a red
+  badge is drawn on the button on screen, as for a Discord reply that
+  mentions you, the key shows a dot; that check needs the taskbar visible,
+  not covered by a full-screen window. Windows 11 only. It shows nothing while the
+  app has no taskbar button, as when Discord is closed to the notification
+  area; minimized is fine. Find an app's ID with
+  `Get-StartApps | Where-Object Name -match Discord` in PowerShell.
 - `per_app_key_faces`, by application and then grid key: a face drawn instead
   of the `key_faces` entry while that application is in front. Applications
   are keyed as in `per_app_bindings` (exact identifier, `exe:<filename>.exe`,

@@ -5,16 +5,18 @@
 //! soon as it is read: a slow command delays no other key, and an active
 //! key's time runs out on schedule whatever is being read. The same tick
 //! reads the key pictures' file versions — off the orchestrator's lock — so
-//! a key whose picture was replaced on disk is redrawn.
+//! a key whose picture was replaced on disk is redrawn, and the key badges
+//! (an app's unread count), so a badge follows the app within a second.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use openlogi_agent_core::badges::Badge;
 use openlogi_agent_core::live_keys::{LiveReader, read_source};
 use openlogi_agent_core::orchestrator::Orchestrator;
-use openlogi_core::config::PictureRevisions;
+use openlogi_core::config::{KeyBadge, PictureRevisions};
 use tokio::sync::{Mutex, mpsc};
 use tokio::time::{Interval, MissedTickBehavior};
 use tracing::debug;
@@ -30,17 +32,24 @@ pub(crate) async fn watch(orchestrator: Arc<Mutex<Orchestrator>>) {
     // At most one picture-version read at a time: one stuck on an
     // unavailable share holds back only the next one, never the watcher.
     let mut reading_pictures = false;
+    let (badges_tx, mut badges_rx) = mpsc::unbounded_channel();
+    let mut reading_badges = false;
     loop {
         tokio::select! {
             _ = tick.tick() => {
-                let (reads, in_flight, pictures) = {
+                let (reads, in_flight, pictures, badges) = {
                     let mut orchestrator = orchestrator.lock().await;
                     let now = Instant::now();
                     orchestrator.expire_live_keys(now);
                     let pictures = (!reading_pictures).then(|| orchestrator.key_picture_paths());
+                    let badges = (!reading_badges).then(|| orchestrator.key_badge_sources());
                     let reads = orchestrator.live_key_reads(now);
-                    (reads, orchestrator.live_reads_in_flight(), pictures)
+                    (reads, orchestrator.live_reads_in_flight(), pictures, badges)
                 };
+                if let Some(sources) = badges {
+                    reading_badges = true;
+                    read_badges(sources, badges_tx.clone());
+                }
                 // A key removed or given another source since its read was
                 // started: that read's command must not still run.
                 reader.keep_only(&in_flight);
@@ -59,8 +68,36 @@ pub(crate) async fn watch(orchestrator: Arc<Mutex<Orchestrator>>) {
                     orchestrator.lock().await.set_picture_revisions(revisions);
                 }
             }
+            Some(badges) = badges_rx.recv() => {
+                reading_badges = false;
+                if let Some(badges) = badges {
+                    orchestrator.lock().await.set_badges(badges);
+                }
+            }
         }
     }
+}
+
+/// Read the key badges of `sources` off the async threads, without holding
+/// the orchestrator, and hand them back over `done`; `None` when the read
+/// panicked, which leaves the badges as they were. With no source configured
+/// nothing is read, and an empty answer clears any badge left over.
+fn read_badges(
+    sources: BTreeSet<KeyBadge>,
+    done: mpsc::UnboundedSender<Option<BTreeMap<KeyBadge, Badge>>>,
+) {
+    tokio::spawn(async move {
+        let badges = if sources.is_empty() {
+            Some(BTreeMap::new())
+        } else {
+            tokio::task::spawn_blocking(move || openlogi_agent_core::badges::read(&sources))
+                .await
+                .ok()
+        };
+        if done.send(badges).is_err() {
+            debug!("live-key watcher gone — key badges dropped");
+        }
+    });
 }
 
 /// Read the versions of the key pictures at `paths` off the async threads,

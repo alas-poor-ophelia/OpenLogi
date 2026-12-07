@@ -47,6 +47,28 @@ pub struct KeyFaceStyle {
     /// `background`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient: Option<KeyGradient>,
+    /// Where a red dot or count drawn in the key's top-right corner comes
+    /// from, such as an app's unread messages. The rest of the face and the
+    /// key's binding are unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<KeyBadge>,
+}
+
+/// The source of a key's badge: a dot or count the agent reads every second
+/// and draws in the key's corner.
+///
+/// Written `badge = { taskbar = "com.squirrel.Discord.Discord" }`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum KeyBadge {
+    /// What the Windows taskbar button of the app with this AppUserModelID
+    /// says its overlay icon shows (for Discord, `N notifications` or
+    /// `Unread messages`). A number above zero is shown as a count, text
+    /// that says "unread" as a dot, as is a red badge drawn on the button
+    /// when its text says nothing. Windows 11 only, and only while the app
+    /// has a taskbar button: an app hidden in the notification area shows
+    /// no badge.
+    Taskbar(String),
 }
 
 /// Whether a key picture at `path` may be touched at all — looked up, read,
@@ -222,6 +244,7 @@ impl Default for KeyFaceStyle {
             symbol: None,
             icon_color: None,
             gradient: None,
+            badge: None,
         }
     }
 }
@@ -285,6 +308,7 @@ mod tests {
                 to: Rgb::new(0x78, 0x00, 0xc8),
                 direction: GradientDirection::Diagonal,
             }),
+            badge: Some(KeyBadge::Taskbar("com.squirrel.Discord.Discord".into())),
         };
         let toml = toml::to_string(&style).unwrap();
         assert!(
@@ -319,6 +343,9 @@ mod tests {
             !toml::to_string(&vertical).unwrap().contains("direction"),
             "the default direction stays out of the file"
         );
+        let badged: KeyFaceStyle =
+            toml::from_str(r#"badge = { taskbar = "com.squirrel.Discord.Discord" }"#).unwrap();
+        assert_eq!(badged.badge, style.badge);
         let hidden: KeyFaceStyle = toml::from_str("icon = false").unwrap();
         assert!(!hidden.icon);
         assert!(KeyFaceStyle::default().is_default());

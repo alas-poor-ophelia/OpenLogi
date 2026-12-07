@@ -334,6 +334,7 @@ fn the_tile_cache_stays_bounded_as_live_values_change() {
             symbol: None,
             progress: None,
             highlight: false,
+            badge: None,
         }));
         tiles.get(&face, 32).expect("a label renders");
         assert!(tiles.rendered.len() <= MAX_TILES);

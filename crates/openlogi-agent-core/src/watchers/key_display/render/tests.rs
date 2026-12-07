@@ -89,6 +89,7 @@ fn plain(background: Color) -> StyledFace {
         symbol: None,
         progress: None,
         highlight: false,
+        badge: None,
     }
 }
 
@@ -98,6 +99,7 @@ fn a_live_face_draws_its_bar_and_its_frame() {
         label: Some("45%".into()),
         progress: Some(100),
         highlight: true,
+        badge: None,
         icon_color: Color::new(0, 0xff, 0),
         ..plain(Color::new(0, 0, 0))
     };

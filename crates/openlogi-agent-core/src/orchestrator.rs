@@ -22,8 +22,8 @@ use openlogi_core::binding::{
 use openlogi_core::bindings::{bindings_on_page, button_bindings_for, oshook_gestures_for};
 use openlogi_core::color::Rgb;
 use openlogi_core::config::{
-    AppSettings, Config, ConfigRevision, GKeyOwner, GamingKeyMode, KeyFaceStyle, LightSettings,
-    LiveKey, LiveSource, MouseProfileTarget, canonical_device_key,
+    AppSettings, Config, ConfigRevision, GKeyOwner, GamingKeyMode, KeyBadge, KeyFaceStyle,
+    LightSettings, LiveKey, LiveSource, MouseProfileTarget, canonical_device_key,
 };
 use openlogi_core::device::{
     BatteryInfo, Capabilities, ChangedOnLight, DeviceInventory, DeviceKind, LightCapabilities,
@@ -817,6 +817,9 @@ pub struct Orchestrator {
     /// The versions of the key pictures, read by the live-key watcher off
     /// this lock ([`Self::set_picture_revisions`]).
     picture_revisions: PictureRevisions,
+    /// What each key badge source shows, read by the live-key watcher off
+    /// this lock ([`Self::set_badges`]); a source showing nothing is absent.
+    badges: BTreeMap<KeyBadge, crate::badges::Badge>,
 }
 
 /// See [`Orchestrator::inventory`] (the field) — the agent-side superset of
@@ -1029,6 +1032,7 @@ impl Orchestrator {
             low_battery: LowBatteryWatch::default(),
             live: crate::live_keys::LiveKeys::default(),
             picture_revisions: PictureRevisions::default(),
+            badges: BTreeMap::new(),
         };
         orch.rebuild();
         orch.observable
@@ -1384,6 +1388,32 @@ impl Orchestrator {
         }
     }
 
+    /// Every badge source a key face is configured with, for the live-key
+    /// watcher to read ([`crate::badges::read`]) outside this lock.
+    #[must_use]
+    pub fn key_badge_sources(&self) -> BTreeSet<KeyBadge> {
+        self.config
+            .devices
+            .values()
+            .flat_map(|device| {
+                device
+                    .key_faces
+                    .values()
+                    .chain(device.per_app_key_faces.values().flat_map(BTreeMap::values))
+            })
+            .filter_map(|style| style.badge.clone())
+            .collect()
+    }
+
+    /// Take in freshly read badges and repaint the keys whose badge changed.
+    /// Publishes nothing when every face is unchanged.
+    pub fn set_badges(&mut self, badges: BTreeMap<KeyBadge, crate::badges::Badge>) {
+        if self.badges != badges {
+            self.badges = badges;
+            publish_arc_if_changed(&self.key_display_specs_tx, self.key_display_specs_for());
+        }
+    }
+
     /// A press of the live key `slot` on `device_key`: activate or end it.
     /// Answers the action to run.
     pub fn press_live_key(
@@ -1626,6 +1656,7 @@ impl Orchestrator {
                                 bindings.get(&ButtonId::grid(key)),
                                 style,
                                 &self.picture_revisions,
+                                &self.badges,
                             )
                         };
                         (key, face)
@@ -2964,6 +2995,7 @@ fn key_face(
     binding: Option<&Binding>,
     style: Option<&KeyFaceStyle>,
     pictures: &PictureRevisions,
+    badges: &BTreeMap<KeyBadge, crate::badges::Badge>,
 ) -> KeyFace {
     let icon = binding
         .and_then(Binding::key_action)
@@ -2985,6 +3017,11 @@ fn key_face(
         symbol: style.drawn_symbol(),
         progress: None,
         highlight: false,
+        badge: style
+            .badge
+            .as_ref()
+            .and_then(|source| badges.get(source))
+            .copied(),
     }))
 }
 
@@ -3011,6 +3048,7 @@ fn live_face(
         symbol: style.and_then(KeyFaceStyle::drawn_symbol),
         progress: value.and_then(|value| value.progress),
         highlight: active,
+        badge: None,
     }))
 }
 
