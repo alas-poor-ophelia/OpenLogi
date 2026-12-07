@@ -544,6 +544,15 @@ pub fn execute(action: &Action) {
         if linux::launch_program(expanded.as_ref()) {
             return;
         }
+        // On Windows an app that is already running is brought to the front:
+        // launching it again would open another window or be ignored.
+        #[cfg(target_os = "windows")]
+        {
+            if windows::focus_running(expanded.as_ref()) {
+                return;
+            }
+            windows::allow_launched_foreground();
+        }
         if let Err(error) = opener::open(expanded.as_ref()) {
             tracing::warn!(
                 %error,

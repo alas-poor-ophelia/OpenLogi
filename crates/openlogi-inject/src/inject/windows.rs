@@ -26,8 +26,10 @@ use openlogi_core::scroll::ScrollDelta;
 use super::{HeldKey, HeldOutput, KeyPhase, ScrollQuantizer};
 
 mod keyboard_layout;
+mod open_app;
 
 use keyboard_layout::ForegroundLayout;
+pub(super) use open_app::{allow_launched_foreground, focus_running};
 
 const WHEEL_DELTA: i32 = 120;
 const WHEEL_DELTA_F64: f64 = 120.0;

@@ -58,6 +58,10 @@ mach2 = "0.5"
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
+    # Open Application finds a running app's windows, skipping cloaked ones,
+    # and the program a link scheme opens (`inject/windows/open_app.rs`).
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Shell",
     # `CREATE_NO_WINDOW`, so the `cmd /C` behind `RunShellCommand` opens no
     # console window; `CREATE_SUSPENDED` and `ResumeThread`, so a shell runs
     # only once its job holds it (`inject/shell_tree.rs`).
