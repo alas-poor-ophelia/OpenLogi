@@ -81,7 +81,7 @@ pub(crate) fn action_icon_path(action: &Action) -> &'static str {
         Action::SelectAll | Action::Workflow(_) => "action-icons/list-checks.svg",
         Action::Find => "action-icons/search.svg",
         Action::Save => "action-icons/save.svg",
-        Action::BrowserBack => "action-icons/arrow-left.svg",
+        Action::BrowserBack | Action::KeypadPageBack => "action-icons/arrow-left.svg",
         Action::BrowserForward => "action-icons/arrow-right.svg",
         Action::NewTab => "action-icons/square-plus.svg",
         Action::CloseTab => "action-icons/square-x.svg",
@@ -92,7 +92,7 @@ pub(crate) fn action_icon_path(action: &Action) -> &'static str {
         Action::MissionControl | Action::ShowActionsRing | Action::ActivateLiveKey(_) => {
             "action-icons/layout-grid.svg"
         }
-        Action::AppExpose | Action::GShift => "action-icons/layers.svg",
+        Action::AppExpose | Action::GShift | Action::OpenKeypadPage(_) => "action-icons/layers.svg",
         Action::PreviousDesktop => "action-icons/square-arrow-left.svg",
         Action::NextDesktop => "action-icons/square-arrow-right.svg",
         Action::ShowDesktop => "action-icons/monitor.svg",

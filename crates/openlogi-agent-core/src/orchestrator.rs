@@ -791,6 +791,9 @@ pub struct Orchestrator {
     /// keypad on page 1. Read through [`Self::keypad_page`], which clamps a
     /// page the config has since removed.
     keypad_pages: BTreeMap<String, KeypadPage>,
+    /// The page each keypad goes back to from a hidden page, by config key:
+    /// the page it was on when [`Action::OpenKeypadPage`] opened one.
+    keypad_return_pages: BTreeMap<String, KeypadPage>,
     /// Whether the OS mouse hook is currently installed. Back/Forward gesture
     /// motion comes from HID++, but diversion is published only while the
     /// broader mouse-remapping path is available so losing the hook leaves the
@@ -1019,6 +1022,7 @@ impl Orchestrator {
             kept_os_layouts: Arc::default(),
             follower_cookies: Arc::default(),
             keypad_pages: BTreeMap::new(),
+            keypad_return_pages: BTreeMap::new(),
             os_mouse_hook_available: false,
             #[cfg(test)]
             published_scroll_inversion: std::sync::atomic::AtomicBool::new(false),
@@ -1451,8 +1455,57 @@ impl Orchestrator {
         self.keypad_pages
             .get(config_key)
             .copied()
-            .filter(|page| *page <= self.config.keypad_pages(config_key))
+            .filter(|page| self.config.has_keypad_page(config_key, *page))
             .unwrap_or(KeypadPage::FIRST)
+    }
+
+    /// Show `page` on `device_key`'s keypad, remembering the page it leaves
+    /// so [`Self::keypad_page_back`] returns there. Opening another hidden
+    /// page from a hidden one keeps the first return page.
+    pub fn open_keypad_page(&mut self, device_key: Option<&str>, page: KeypadPage) {
+        let Some(key) = device_key else {
+            debug!("keypad page open without a device — ignored");
+            return;
+        };
+        if !self.config.has_keypad_page(key, page) {
+            debug!(key, %page, "keypad page open for a page the keypad lacks — ignored");
+            return;
+        }
+        let current = self.keypad_page(key);
+        if current == page {
+            return;
+        }
+        if !self.config.is_hidden_keypad_page(key, current) {
+            self.keypad_return_pages.insert(key.to_owned(), current);
+        }
+        info!(key, %page, "keypad page opened");
+        self.keypad_pages.insert(key.to_owned(), page);
+        self.publish_device_runtime();
+    }
+
+    /// Leave a hidden page on `device_key`'s keypad for the page it was
+    /// opened from. On a page the page keys reach, there is nowhere to go
+    /// back to.
+    pub fn keypad_page_back(&mut self, device_key: Option<&str>) {
+        let Some(key) = device_key else {
+            debug!("keypad page back without a device — ignored");
+            return;
+        };
+        if !self
+            .config
+            .is_hidden_keypad_page(key, self.keypad_page(key))
+        {
+            debug!(key, "keypad page back on a visible page — ignored");
+            return;
+        }
+        let back = self
+            .keypad_return_pages
+            .remove(key)
+            .filter(|page| self.config.has_keypad_page(key, *page))
+            .unwrap_or(KeypadPage::FIRST);
+        info!(key, page = %back, "keypad page back");
+        self.keypad_pages.insert(key.to_owned(), back);
+        self.publish_device_runtime();
     }
 
     /// Move `device_key`'s keypad one page in `turn`'s direction, wrapping
@@ -1490,16 +1543,27 @@ impl Orchestrator {
     }
 
     fn turn_page(&mut self, key: &str, turn: PageTurn) {
-        let last = self.config.keypad_pages(key);
-        if last == KeypadPage::FIRST {
-            debug!(key, "keypad page turn on a single-page device — ignored");
+        let current = self.keypad_page(key);
+        // A hidden page is a folder: either page key leaves it.
+        if self.config.is_hidden_keypad_page(key, current) {
+            self.keypad_page_back(Some(key));
             return;
         }
-        let current = self.keypad_page(key);
-        let next = match turn {
-            PageTurn::Previous => current.previous_within(last),
-            PageTurn::Next => current.next_within(last),
+        let last = self.config.keypad_pages(key);
+        let step = |page: KeypadPage| match turn {
+            PageTurn::Previous => page.previous_within(last),
+            PageTurn::Next => page.next_within(last),
         };
+        // Hidden pages are skipped; a keypad whose other pages are all
+        // hidden has nothing to turn to.
+        let mut next = step(current);
+        while next != current && self.config.is_hidden_keypad_page(key, next) {
+            next = step(next);
+        }
+        if next == current {
+            debug!(key, "keypad page turn with no other visible page — ignored");
+            return;
+        }
         info!(key, page = %next, of = %last, "keypad page turned");
         self.keypad_pages.insert(key.to_owned(), next);
         self.publish_device_runtime();

@@ -402,6 +402,14 @@ pub struct DeviceConfig {
     /// One page is the default and is omitted from `config.toml`.
     #[serde(default, skip_serializing_if = "is_first_page")]
     pub keypad_pages: KeypadPage,
+    /// Keypad pages the page keys never turn to: only
+    /// [`Action::OpenKeypadPage`](crate::binding::Action::OpenKeypadPage)
+    /// shows one, and the page keys or
+    /// [`Action::KeypadPageBack`](crate::binding::Action::KeypadPageBack)
+    /// return from it. A hidden page within `keypad_pages` is skipped, and
+    /// its bindings stay when `keypad_pages` shrinks past it.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub keypad_hidden_pages: BTreeSet<KeypadPage>,
     /// Brightness of a keypad's LCD keys. `None` leaves the panel at whatever
     /// the device holds, and stays out of `config.toml`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -543,6 +551,7 @@ impl Default for DeviceConfig {
             onboard_memory: None,
             gshift_bindings: BTreeMap::new(),
             keypad_pages: KeypadPage::FIRST,
+            keypad_hidden_pages: BTreeSet::new(),
             key_display_brightness: None,
             key_faces: BTreeMap::new(),
             per_app_key_faces: BTreeMap::new(),
@@ -721,6 +730,8 @@ struct RawDeviceConfig {
     #[serde(default)]
     keypad_pages: KeypadPage,
     #[serde(default)]
+    keypad_hidden_pages: BTreeSet<KeypadPage>,
+    #[serde(default)]
     key_display_brightness: Option<KeyDisplayBrightness>,
     #[serde(default, deserialize_with = "deserialize_button_map")]
     key_faces: BTreeMap<ButtonId, KeyFaceStyle>,
@@ -805,6 +816,7 @@ impl From<RawDeviceConfig> for DeviceConfig {
             onboard_memory: raw.onboard_memory,
             gshift_bindings: raw.gshift_bindings,
             keypad_pages: raw.keypad_pages,
+            keypad_hidden_pages: raw.keypad_hidden_pages,
             key_display_brightness: raw.key_display_brightness,
             key_faces: raw.key_faces,
             per_app_key_faces: raw.per_app_key_faces,

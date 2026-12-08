@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::application_target::ApplicationTarget;
-use super::button::ButtonId;
+use super::button::{ButtonId, KeypadPage};
 use super::category::Category;
 use super::key_combo::KeyCombo;
 use super::modifiers::BareModifiers;
@@ -269,6 +269,15 @@ pub enum Action {
     /// [`LiveKey`](crate::config::LiveKey)). Bound by the agent to a live
     /// key, never picked by the user. Appended — variant order is wire format.
     ActivateLiveKey(ButtonId),
+    /// Show binding page `.0` of the pressing keypad. Reaches a hidden page
+    /// (`keypad_hidden_pages`) too, which the page keys never turn to, and
+    /// remembers the page it opened from for [`Action::KeypadPageBack`].
+    /// Appended — variant order is wire format.
+    OpenKeypadPage(KeypadPage),
+    /// Return the pressing keypad from the hidden page it is on to the page
+    /// [`Action::OpenKeypadPage`] opened it from. On a page the page keys
+    /// reach, this does nothing. Appended — variant order is wire format.
+    KeypadPageBack,
 }
 
 /// Which of a held chord's keys stay down for the lifetime of the press.
@@ -429,6 +438,8 @@ macro_rules! derive_action_core {
                     },
                     Action::HoldModifier(mods) => format!("Hold {}", mods.rendered_label()),
                     Action::ActivateLiveKey(_) => "Live Key".into(),
+                    Action::OpenKeypadPage(page) => format!("Keypad Page {page}"),
+                    Action::KeypadPageBack => "Keypad Page Back".into(),
                 }
             }
 
@@ -451,7 +462,9 @@ macro_rules! derive_action_core {
                     | Action::HoldShortcut(_)
                     | Action::TapKeyHoldingModifiers(_)
                     | Action::HoldModifier(_)
-                    | Action::ActivateLiveKey(_) => None,
+                    | Action::ActivateLiveKey(_)
+                    | Action::OpenKeypadPage(_)
+                    | Action::KeypadPageBack => None,
                 }
             }
 
@@ -484,7 +497,10 @@ macro_rules! derive_action_core {
                     | Action::TapKeyHoldingModifiers(_)
                     | Action::HoldModifier(_) => Category::Editing,
                     Action::SetDpiPreset(_) => Category::Dpi,
-                    Action::OpenApplication(_) | Action::ActivateLiveKey(_) => Category::System,
+                    Action::OpenApplication(_)
+                    | Action::ActivateLiveKey(_)
+                    | Action::OpenKeypadPage(_)
+                    | Action::KeypadPageBack => Category::System,
                 }
             }
 

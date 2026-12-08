@@ -1751,6 +1751,71 @@ fn page_turns_need_pages_and_a_removed_page_falls_back_to_the_first() {
     assert_eq!(orch.keypad_page("keypad"), page(1));
 }
 
+/// A hidden page is reached only by opening it: page turns skip it, and on
+/// it either page key goes back to the page it was opened from.
+#[test]
+fn a_hidden_page_opens_by_action_and_the_page_keys_leave_it() {
+    use crate::runtime::PageTurn;
+    let mut config = Config::default();
+    config.set_keypad_pages("keypad", page(3));
+    config
+        .devices
+        .get_mut("keypad")
+        .expect("paged keypad")
+        .keypad_hidden_pages
+        .insert(page(2));
+    config.set_binding(
+        "keypad",
+        on_page(2, GridKey::Middle),
+        Binding::Single(Action::PlayPause),
+    );
+    let mut orch = orchestrator(config);
+    orch.devices = vec![wired_keypad("keypad", true)];
+
+    orch.turn_keypad_page(Some("keypad"), PageTurn::Next);
+    assert_eq!(orch.keypad_page("keypad"), page(3), "the turn skips page 2");
+
+    orch.open_keypad_page(Some("keypad"), page(2));
+    assert_eq!(orch.keypad_page("keypad"), page(2));
+    let spec = sole_keyboard_spec(&orch).expect("spec");
+    assert_eq!(
+        spec.bindings.get(&ButtonId::grid(GridKey::Middle)),
+        Some(&Binding::Single(Action::PlayPause))
+    );
+
+    // Previous from 2 would be 1; Back is the page it was opened from.
+    orch.turn_keypad_page(Some("keypad"), PageTurn::Previous);
+    assert_eq!(orch.keypad_page("keypad"), page(3));
+    orch.keypad_page_back(Some("keypad"));
+    assert_eq!(
+        orch.keypad_page("keypad"),
+        page(3),
+        "back on a visible page"
+    );
+
+    // A keypad whose only other page is hidden still binds its page keys,
+    // which are its way back.
+    let mut config = Config::default();
+    config
+        .devices
+        .entry("keypad".to_owned())
+        .or_default()
+        .keypad_hidden_pages
+        .insert(page(2));
+    let mut orch = orchestrator(config);
+    orch.devices = vec![wired_keypad("keypad", true)];
+    orch.turn_keypad_page(Some("keypad"), PageTurn::Next);
+    assert_eq!(orch.keypad_page("keypad"), page(1), "nothing to turn to");
+    orch.open_keypad_page(Some("keypad"), page(2));
+    let spec = sole_keyboard_spec(&orch).expect("the paging keys hold a session");
+    assert_eq!(
+        spec.bindings[&ButtonId::Control(openlogi_core::binding::Cid::RIGHT_PAGING)],
+        Binding::Single(Action::NextKeypadPage)
+    );
+    orch.turn_keypad_page(Some("keypad"), PageTurn::Next);
+    assert_eq!(orch.keypad_page("keypad"), page(1));
+}
+
 /// A live key's press activates it and runs its press action; the page keys
 /// then adjust it instead of turning the page, and a second press ends it.
 #[test]

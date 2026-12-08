@@ -650,6 +650,11 @@ fn keypad_page_actions_and_slots() {
     assert_wire(&Action::PreviousKeypadPage, "3b");
     assert_wire(&Action::NextKeypadPage, "3c");
     assert_wire(
+        &Action::OpenKeypadPage(KeypadPage::new(2).expect("page 2 exists")),
+        "4202",
+    );
+    assert_wire(&Action::KeypadPageBack, "43");
+    assert_wire(
         &ButtonId::Grid(GridSlot {
             page: KeypadPage::new(2).expect("page 2 exists"),
             key: GridKey::Middle,

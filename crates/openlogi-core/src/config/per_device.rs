@@ -659,13 +659,35 @@ impl Config {
             .map_or(KeypadPage::FIRST, |device| device.keypad_pages)
     }
 
+    /// Whether `page` is one of `device_key`'s hidden keypad pages, which only
+    /// an [`Action::OpenKeypadPage`] shows.
+    #[must_use]
+    pub fn is_hidden_keypad_page(&self, device_key: &str, page: KeypadPage) -> bool {
+        self.devices
+            .get(device_key)
+            .is_some_and(|device| device.keypad_hidden_pages.contains(&page))
+    }
+
+    /// Whether `device_key`'s keypad has `page`: one the page keys turn to,
+    /// or a hidden one.
+    #[must_use]
+    pub fn has_keypad_page(&self, device_key: &str, page: KeypadPage) -> bool {
+        page <= self.keypad_pages(device_key) || self.is_hidden_keypad_page(device_key, page)
+    }
+
     /// Give `device_key` pages `1..=last`. Shrinking drops every grid binding
     /// on a removed page — device-wide and in each per-app overlay — so a
     /// page re-added later starts empty instead of resurrecting old keys.
+    /// A hidden page is not removed: its bindings stay.
     pub fn set_keypad_pages(&mut self, device_key: &str, last: KeypadPage) {
         let device = self.devices.entry(device_key.to_string()).or_default();
         device.keypad_pages = last;
-        let kept = |button: &ButtonId| button.grid_slot().is_none_or(|slot| slot.page <= last);
+        let hidden = device.keypad_hidden_pages.clone();
+        let kept = |button: &ButtonId| {
+            button
+                .grid_slot()
+                .is_none_or(|slot| slot.page <= last || hidden.contains(&slot.page))
+        };
         device.bindings.retain(|button, _| kept(button));
         device.disabled_gestures.retain(|button, _| kept(button));
         device.key_faces.retain(|button, _| kept(button));

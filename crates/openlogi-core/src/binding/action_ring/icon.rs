@@ -338,6 +338,8 @@ macro_rules! derive_action_icon {
                     Action::RunAppleScript(_) | Action::RunShellCommand(_) => Self::Terminal,
                     Action::OpenApplication(_) => Self::Applications,
                     Action::ActivateLiveKey(_) => Self::Grid,
+                    Action::OpenKeypadPage(_) => Self::Layers,
+                    Action::KeypadPageBack => Self::ArrowLeft,
                 }
             }
         }

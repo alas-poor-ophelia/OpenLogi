@@ -365,6 +365,16 @@ impl Armed {
                             running.inputs.dispatcher.dispatch(&action, device_key.as_deref());
                         }
                     }
+                    ActionRequest::OpenKeypadPage { device_key, page } => {
+                        running
+                            .orchestrator
+                            .lock()
+                            .await
+                            .open_keypad_page(device_key.as_deref(), page);
+                    }
+                    ActionRequest::KeypadPageBack { device_key } => {
+                        running.orchestrator.lock().await.keypad_page_back(device_key.as_deref());
+                    }
                     ActionRequest::ActivateLiveKey { device_key, slot } => {
                         let action = running.orchestrator.lock().await.press_live_key(
                             device_key.as_deref(),

@@ -471,8 +471,22 @@ tab. Their bindings live in the device's `bindings` like any other key:
   direction stays native. A direction has no press to hold, so a custom
   shortcut on it is always tapped. The device's `thumbwheel_sensitivity` (else the
   app-wide one) sets how many steps a turn makes.
+- `keypad_hidden_pages` lists pages the paging keys skip, such as `[2]`. A key
+  bound to `{ OpenKeypadPage = 2 }` opens one, like a folder; on it, either
+  paging key (or a key bound to `KeypadPageBack`) returns to the page it was
+  opened from. A hidden page needs no place in `keypad_pages`.
+
+  ```toml
+  [devices."serial:…"]
+  keypad_hidden_pages = [2]
+
+  [devices."serial:…".bindings]
+  gridTopLeft = { short = { OpenApplication = "…" }, long = { OpenKeypadPage = 2 } }
+  "page2:gridMiddle" = "PlayPause"
+  "page2:gridBottomLeft" = "KeypadPageBack"
+  ```
 - A single-page keypad keeps its two paging keys native unless it has a live
-  key (below), whose value they adjust.
+  key (below), whose value they adjust, or a hidden page.
 
 The keypad's LCD keys have three more per-device settings:
 

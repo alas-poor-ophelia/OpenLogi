@@ -204,6 +204,8 @@ pub use succession::Identity;
 ///      value. `Capabilities::key_brightness` appended — measured `0x8040`
 ///      display-key brightness — with `HidppOperation::ReadKeyBrightness`
 ///      and the `read_key_brightness`/`set_key_brightness` calls.
+///      `Action::{OpenKeypadPage, KeypadPageBack}` appended after them — a
+///      hidden keypad page the page keys skip, opened and left by action.
 pub const PROTOCOL_VERSION: u32 = 47;
 
 /// Environment variable through which the agent hands a supervised helper the

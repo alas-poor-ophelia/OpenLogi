@@ -15,7 +15,7 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError, RwLock, mpsc};
 use std::time::{Duration, Instant};
 
-use openlogi_core::binding::{Action, Binding, ButtonId, Effect};
+use openlogi_core::binding::{Action, Binding, ButtonId, Effect, KeypadPage};
 use tracing::{debug, info, warn};
 
 use self::button::{
@@ -81,6 +81,18 @@ pub enum ActionRequest {
         device_key: Option<String>,
         /// Which way.
         turn: PageTurn,
+    },
+    /// Show a page on the pressing keypad ([`Action::OpenKeypadPage`]).
+    OpenKeypadPage {
+        /// The pressing device.
+        device_key: Option<String>,
+        /// The page.
+        page: KeypadPage,
+    },
+    /// Leave the pressing keypad's hidden page ([`Action::KeypadPageBack`]).
+    KeypadPageBack {
+        /// The pressing device.
+        device_key: Option<String>,
     },
     /// Activate or end a live keypad key.
     ActivateLiveKey {
@@ -280,6 +292,11 @@ fn agent_request(action: &Action, device_key: Option<&str>) -> Option<ActionRequ
             device_key,
             turn: PageTurn::Next,
         }),
+        Action::OpenKeypadPage(page) => Some(ActionRequest::OpenKeypadPage {
+            device_key,
+            page: *page,
+        }),
+        Action::KeypadPageBack => Some(ActionRequest::KeypadPageBack { device_key }),
         _ => action
             .easy_switch_host()
             .map(|slot| ActionRequest::SwitchHost { device_key, slot }),

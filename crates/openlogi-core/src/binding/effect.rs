@@ -287,6 +287,8 @@ impl Action {
             | Action::ShowActionsRing
             | Action::PreviousKeypadPage
             | Action::NextKeypadPage
+            | Action::OpenKeypadPage(_)
+            | Action::KeypadPageBack
             | Action::OpenApplication(_)
             | Action::HoldModifier(_)
             | Action::ActivateLiveKey(_) => Effect::AgentSide,

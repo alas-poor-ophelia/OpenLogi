@@ -65,8 +65,13 @@ pub fn button_bindings_for(
         .collect();
     let live_slots: Vec<ButtonId> =
         config_key.map_or_default(|key| config.live_key_slots(key).collect());
-    if config_key.is_some_and(|key| config.keypad_pages(key) > KeypadPage::FIRST)
-        || !live_slots.is_empty()
+    if config_key.is_some_and(|key| {
+        config.keypad_pages(key) > KeypadPage::FIRST
+            || config
+                .devices
+                .get(key)
+                .is_some_and(|device| !device.keypad_hidden_pages.is_empty())
+    }) || !live_slots.is_empty()
     {
         bindings.extend(keypad_paging_defaults());
     }
@@ -85,8 +90,9 @@ pub fn button_bindings_for(
 
 /// The page actions a multi-page keypad's paging buttons start out bound to.
 ///
-/// Seeded only once a device has more than one page, or a live key whose
-/// value the paging buttons adjust while it is active — both per-device
+/// Seeded only once a device has more than one page, a hidden page they
+/// return from, or a live key whose value the paging buttons adjust while it
+/// is active — all per-device
 /// config facts, so no device kind or model stands in for them. Otherwise
 /// there is nothing to page through and the buttons stay native; seeding them
 /// for every device would make every keyboard look bound and start a capture
