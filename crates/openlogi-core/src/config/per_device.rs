@@ -720,7 +720,11 @@ impl Config {
                 .flatten()
                 .any(|(button, action)| on_page(button) && *action != Action::None)
             || device.key_faces.keys().any(on_page)
-            || device.per_app_key_faces.values().flat_map(BTreeMap::keys).any(on_page)
+            || device
+                .per_app_key_faces
+                .values()
+                .flat_map(BTreeMap::keys)
+                .any(on_page)
             || device.live_keys.keys().any(on_page)
     }
 
